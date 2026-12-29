@@ -1,0 +1,103 @@
+# RBS type signatures for game_dig
+
+module GameDig
+  VERSION: String
+  DEFAULT_MODE: String
+  SUPPORTED_MODES: Array[String]
+  DEBUG_MESSAGE_END: String
+  BOOLEAN_CLI_FLAGS: Hash[Symbol, String]
+
+  class Error < StandardError
+  end
+
+  class CliNotFound < Error
+  end
+
+  class InvalidModeError < Error
+  end
+
+  class Helper
+    def self.cli_installed?: () -> bool
+    def self.vendored_cli_path: () -> String
+    def self.resolve_cli_command: () -> Array[String]?
+    def self.which: (String cmd) -> String?
+  end
+
+  class QueryResult
+    attr_accessor name: String?
+    attr_accessor map: String?
+    attr_accessor password: bool?
+    attr_accessor num_players: Integer?
+    attr_accessor max_players: Integer?
+    attr_accessor players: Array[Hash[String, untyped]]
+    attr_accessor bots: Array[Hash[String, untyped]]
+    attr_accessor connect: String?
+    attr_accessor ping: (Integer | Float)?
+    attr_accessor query_port: Integer?
+    attr_accessor version: String?
+    attr_accessor raw: Hash[String, untyped]
+    attr_accessor debug: String?
+
+    def initialize: (Hash[String, untyped] hash) -> void
+    def to_h: () -> Hash[String, untyped]
+    def to_json: (*untyped args) -> String
+    def ==: (untyped other) -> bool
+    def eql?: (untyped other) -> bool
+    def hash: () -> Integer
+    def to_s: () -> String
+  end
+
+  class Nodo
+    GAMEDIG_MODULE_PATH: String
+
+    def self.query: (
+      String type,
+      String host,
+      ?String? address,
+      ?Integer? port,
+      ?Integer? max_retries,
+      ?(Integer | Float)? socket_timeout,
+      ?(Integer | Float)? attempt_timeout,
+      ?bool? given_port_only,
+      ?(Integer | String)? ip_family,
+      ?bool? debug,
+      ?bool? request_rules,
+      ?bool? request_players,
+      ?bool? request_rules_required,
+      ?bool? request_players_required,
+      ?bool? strip_colors,
+      ?bool? port_cache,
+      ?bool? no_breadth_order,
+      ?bool? check_old_ids
+    ) -> Hash[String, untyped]
+
+    def self.games: () -> Hash[String, Hash[String, untyped]]
+    def self.protocols: () -> Array[String]
+  end
+
+  def self.mode: () -> String
+  def self.games: () -> Hash[String, Hash[String, untyped]]
+  def self.protocols: () -> Array[String]
+
+  def self.query: (
+    type: String,
+    host: String,
+    ?address: String?,
+    ?port: Integer?,
+    ?max_retries: Integer?,
+    ?socket_timeout: (Integer | Float)?,
+    ?attempt_timeout: (Integer | Float)?,
+    ?given_port_only: bool?,
+    ?ip_family: (Integer | String)?,
+    ?debug: bool?,
+    ?request_rules: bool?,
+    ?request_players: bool?,
+    ?request_rules_required: bool?,
+    ?request_players_required: bool?,
+    ?strip_colors: bool?,
+    ?port_cache: bool?,
+    ?no_breadth_order: bool?,
+    ?check_old_ids: bool?,
+    ?mode: (String | Symbol)?
+  ) -> QueryResult
+end

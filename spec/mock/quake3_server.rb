@@ -1,28 +1,26 @@
+# frozen_string_literal: true
+
 require 'socket'
 require 'thread'
 
-#
-# MockQuake3Server
-#
-# A mock Quake3 server that responds to getstatus queries
-# for testing purposes
-#
+# Lightweight mock Quake3 UDP server responding to `getstatus` queries for tests.
+# Pass `port: 0` (default) to bind an OS-assigned ephemeral UDP port.
 class MockQuake3Server
   attr_reader :port, :running
 
-  GETSTATUS_REQUEST = "\xFF\xFF\xFF\xFFgetstatus".force_encoding('ASCII-8BIT')
-  STATUSRESPONSE_PREFIX = "\xFF\xFF\xFF\xFFstatusResponse\n".force_encoding('ASCII-8BIT')
+  GETSTATUS_REQUEST = (+"\xFF\xFF\xFF\xFFgetstatus").force_encoding('ASCII-8BIT').freeze
+  STATUSRESPONSE_PREFIX = (+"\xFF\xFF\xFF\xFFstatusResponse\n").force_encoding('ASCII-8BIT').freeze
 
-  def initialize(port: 27960)
+  def initialize(port: 0)
     @port = port
     @running = false
     @socket = nil
     @thread = nil
     @server_info = {
-      'sv_hostname' => 'Mock Quake3 Server',
+      'sv_hostname' => '^1Mock ^2Quake3 Server',
       'mapname' => 'q3dm17',
       'g_gametype' => '0',
-      'sv_maxclients' => 16,  # Numeric value
+      'sv_maxclients' => 16,
       'sv_privateClients' => 0,
       'gamename' => 'baseq3',
       'protocol' => 68,
@@ -40,33 +38,32 @@ class MockQuake3Server
 
     @socket = UDPSocket.new
     @socket.bind('127.0.0.1', @port)
+    @port = @socket.addr[1]
     @running = true
 
     @thread = Thread.new do
       while @running
         begin
           data, addr = @socket.recvfrom(1024)
-          puts "Received #{data.bytesize} bytes from #{addr[3]}:#{addr[1]}" if ENV['DEBUG']
           handle_request(data, addr)
-        rescue => e
-          puts "Error in mock server: #{e.message}" unless e.is_a?(IOError)
-          puts e.backtrace.first(5).join("\n") if ENV['DEBUG']
+        rescue IOError, Errno::EBADF
+          break
+        rescue StandardError => e
+          warn "MockQuake3Server error: #{e.message}" if ENV['DEBUG']
         end
       end
     end
 
-    # Give the server a moment to start
-    sleep 0.1
-    puts "Mock Quake3 Server started on port #{@port}"
+    puts "Mock Quake3 Server started on port #{@port}" if ENV['DEBUG']
   end
 
   def stop
     return unless @running
 
     @running = false
-    @socket.close if @socket
-    @thread.join if @thread
-    puts "Mock Quake3 Server stopped"
+    @socket&.close
+    @thread&.join(1)
+    puts 'Mock Quake3 Server stopped' if ENV['DEBUG']
   end
 
   def set_server_info(info)
@@ -77,56 +74,27 @@ class MockQuake3Server
     @players = players
   end
 
-  def add_player(name:, score: 0, ping: 0)
-    @players << { name: name, score: score, ping: ping }
-  end
-
-  def clear_players
-    @players = []
-  end
-
   private
 
   def handle_request(data, addr)
-    data = data.force_encoding('ASCII-8BIT')
-    puts "Received request: #{data.inspect}" if ENV['DEBUG']
-    if data.start_with?(GETSTATUS_REQUEST)
-      response = build_status_response
-      puts "Sending response (#{response.bytesize} bytes): #{response[0..100].inspect}..." if ENV['DEBUG']
-      @socket.send(response, 0, addr[3], addr[1])
-      puts "Response sent to #{addr[3]}:#{addr[1]}" if ENV['DEBUG']
-    else
-      puts "Unknown request type" if ENV['DEBUG']
-    end
+    return unless data.b.start_with?(GETSTATUS_REQUEST)
+
+    @socket.send(build_status_response, 0, addr[3], addr[1])
   end
 
   def build_status_response
-    parts = []
-    parts << STATUSRESPONSE_PREFIX
-
-    # Build server info string (key\value pairs)
-    @server_info.each do |key, value|
-      parts << "\\#{key}\\#{value}"
-    end
+    parts = [STATUSRESPONSE_PREFIX]
+    @server_info.each { |key, value| parts << "\\#{key}\\#{value}" }
     parts << "\n"
-
-    # Build player info (score ping "name")
-    @players.each do |player|
-      parts << "#{player[:score]} #{player[:ping]} \"#{player[:name]}\"\n"
-    end
-
-    parts.join.force_encoding('ASCII-8BIT')
+    @players.each { |player| parts << "#{player[:score]} #{player[:ping]} \"#{player[:name]}\"\n" }
+    parts.join.b
   end
 end
 
-# Helper method to run the server in tests
-def with_mock_quake3_server(port: 27960, **options)
+def with_mock_quake3_server(port: 0, server_info: nil, players: nil)
   server = MockQuake3Server.new(port: port)
-
-  # Apply custom server info if provided
-  server.set_server_info(options[:server_info]) if options[:server_info]
-  server.set_players(options[:players]) if options[:players]
-
+  server.set_server_info(server_info) if server_info
+  server.set_players(players) if players
   server.start
   begin
     yield server
@@ -134,4 +102,3 @@ def with_mock_quake3_server(port: 27960, **options)
     server.stop
   end
 end
-

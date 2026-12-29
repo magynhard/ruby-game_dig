@@ -1,71 +1,89 @@
+# frozen_string_literal: true
+
+require 'json'
 
 module GameDig
-  # Typed container for a normalized GameDig server response.
+  # Typed container for a normalized GameDig server query response.
   #
-  # @!attribute [rw] name
-  #   @return [String] Server name.
-  # @!attribute [rw] map
-  #   @return [String] Current map.
-  # @!attribute [rw] password
-  #   @return [Boolean] Whether the server is password protected.
-  # @!attribute [rw] num_players
-  #   @return [Integer] Number of players currently on the server.
-  # @!attribute [rw] max_players
-  #   @return [Integer] Maximum number of players allowed on the server.
-  # @!attribute [rw] players
-  #   @return [Array<Hash>] List of players currently on the server.
-  # @!attribute [rw] bots
-  #   @return [Array<Hash>] List of bots currently on the server.
-  # @!attribute [rw] connect
-  #   @return [String] Connection string (IP:port) for the server.
-  # @!attribute [rw] ping
-  #   @return [Integer] Ping time to the server in milliseconds.
-  # @!attribute [rw] query_port
-  #   @return [Integer] Query port used to query the server.
-  # @!attribute [rw] version
-  #   @return [String] Server version string.
-  # @!attribute [rw] raw
-  #   @return [Hash{String=>Object}] Raw response data from the server.
+  # @example Inspect a query result
+  #   result = GameDig.query(type: 'q3a', host: '127.0.0.1', port: 27960)
+  #   puts "#{result.name}: #{result.num_players}/#{result.max_players}"
+  #   puts result.to_json
   class QueryResult
     attr_accessor :name, :map, :password, :num_players, :max_players, :players, :bots,
-                  :connect, :ping, :query_port, :version, :raw
+                  :connect, :ping, :query_port, :version, :raw, :debug
 
+    # @param hash [Hash{String => Object}] normalized server response hash
     def initialize(hash)
       @name        = hash['name']
       @map         = hash['map']
       @password    = hash['password']
       @num_players = hash['num_players']
       @max_players = hash['max_players']
-      @players     = hash['players'] || []
-      @bots        = hash['bots'] || []
+      @players     = (hash['players'] || []).dup
+      @bots        = (hash['bots'] || []).dup
       @connect     = hash['connect']
       @ping        = hash['ping']
       @query_port  = hash['query_port']
       @version     = hash['version']
-      @raw         = hash['raw'] || {}
+      @raw         = (hash['raw'] || {}).dup
+      @debug       = hash['debug']
     end
 
-    # Convenience: turn back into plain Hash.
-    # @return [Hash{String=>Object}]
+    # Convert back into a plain String-keyed Hash.
+    # Includes `'debug'` only when {#debug} is non-nil.
+    #
+    # @return [Hash{String => Object}]
     def to_h
-      {
+      data = {
         'name' => @name,
         'map' => @map,
         'password' => @password,
         'num_players' => @num_players,
         'max_players' => @max_players,
-        'players' => @players,
-        'bots' => @bots,
+        'players' => @players.dup,
+        'bots' => @bots.dup,
         'connect' => @connect,
         'ping' => @ping,
         'query_port' => @query_port,
         'version' => @version,
-        'raw' => @raw
+        'raw' => @raw.dup
       }
+      data['debug'] = @debug unless @debug.nil?
+      data
     end
 
-    def to_json
-      to_h.to_json
+    # Serialize the result hash to JSON, forwarding optional `JSON` generator args.
+    #
+    # @return [String]
+    def to_json(*args)
+      to_h.to_json(*args)
+    end
+
+    # @param other [Object] object to compare with
+    # @return [Boolean] `true` when both are instances of the exact same class with equal hashes
+    def ==(other)
+      other.instance_of?(self.class) && to_h == other.to_h
+    end
+
+    # Strict equality matching {#hash} semantics (e.g. `12` and `12.0` are distinct).
+    #
+    # @param other [Object] object to compare with
+    # @return [Boolean]
+    def eql?(other)
+      other.instance_of?(self.class) && to_h.eql?(other.to_h)
+    end
+
+    # @return [Integer] hash code consistent with {#eql?}
+    def hash
+      [self.class, to_h].hash
+    end
+
+    # @return [String] concise human-readable server status summary
+    def to_s
+      display_name = (@name.nil? || @name.empty?) ? 'Unknown' : @name
+      display_connect = (@connect.nil? || @connect.empty?) ? 'n/a' : @connect
+      "#{display_name} (#{@num_players || 0}/#{@max_players || 0}) [#{display_connect}]"
     end
   end
 end

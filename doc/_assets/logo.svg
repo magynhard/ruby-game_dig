@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="crossE" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="arrowE" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle compass/ping ring -->
+  <circle cx="256" cy="256" r="184" fill="none" stroke="#f43f5e" stroke-width="14" opacity="0.8"/>
+
+  <!-- D-pad cross -->
+  <rect x="190" y="64" width="132" height="384" rx="34" fill="url(#crossE)" stroke="#0f172a" stroke-width="14"/>
+  <rect x="64" y="190" width="384" height="132" rx="34" fill="url(#crossE)" stroke="#0f172a" stroke-width="14"/>
+  <!-- Seamless inner fill -->
+  <rect x="196" y="196" width="120" height="120" fill="#1e293b"/>
+
+  <!-- Directional arrows -->
+  <polygon points="256,102 292,154 220,154" fill="url(#arrowE)"/>
+  <polygon points="256,410 292,358 220,358" fill="url(#arrowE)"/>
+  <polygon points="102,256 154,220 154,292" fill="url(#arrowE)"/>
+  <polygon points="410,256 358,220 358,292" fill="url(#arrowE)"/>
+
+  <!-- Center ruby beacon -->
+  <circle cx="256" cy="256" r="46" fill="#f43f5e" stroke="#f8fafc" stroke-width="10"/>
+  <circle cx="256" cy="256" r="16" fill="#fff1f2"/>
+</svg>

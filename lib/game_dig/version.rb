@@ -1,3 +1,6 @@
+# frozen_string_literal: true
+
 module GameDig
-  VERSION = '0.2.0'.freeze
+  # Current gem version.
+  VERSION = '0.3.0'
 end

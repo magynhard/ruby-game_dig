@@ -1,173 +1,176 @@
+<div align="center">
+  <img src="doc/_assets/logo.png" alt="game_dig logo" width="160">
+</div>
+
 # GameDig for Ruby
+
 [![Gem](https://img.shields.io/gem/v/game_dig?color=default&style=plastic&logo=ruby&logoColor=red)](https://rubygems.org/gems/game_dig)
 ![downloads](https://img.shields.io/gem/dt/game_dig?color=blue&style=plastic)
 [![License: MIT](https://img.shields.io/badge/License-MIT-gold.svg?style=plastic&logo=mit)](LICENSE)
 
-> Query game servers from Ruby powered by [node-gamedig](https://github.com/gamedig/node-gamedig). 
+> Query game servers from Ruby powered by [node-gamedig](https://github.com/gamedig/node-gamedig) (`5.3.2`).
 
-This is a Ruby wrapper gem for [node-gamedig](https://github.com/gamedig/node-gamedig), providing support to use the node cli or running a node process with [nodo](https://github.com/mtgrosser/nodo) for faster responses.
-
-
+Uses **Nodo** with vendored `gamedig` by default (fast persistent Node.js process, no global `npm i -g gamedig` required, no global `Nodo` mutation) and also supports CLI mode (`mode: :cli` or `ENV['GAMEDIG_MODE'] = 'cli'`).
 
 # Contents
 
 * [Installation](#installation)
-* [Usage examples](#usage)
+* [Usage Examples](#usage)
+* [Query Parameters](#parameters)
+* [Query Response](#response)
+* [Error Handling](#errors)
+* [RBS Types](#rbs)
 * [Documentation](#documentation)
 * [Contributing](#contributing)
 
-
-
 <a name="installation"></a>
 ## Installation
+
 ### Prerequisites
-For using the CLI variant, install the gamedig package with your favourite package manager globally, e.g. here with npm or yarn:
 
-#### yarn
-```
-    yarn global add gamedig
-```
-
-#### npm
-```
-    npm install -g gamedig
-```
-
-For the nodo variant, NodeJS >= 22.x is installed and available via commandline (in PATH).
-
+Node.js `>= 16.20` (recommended `>= 20.x`) must be installed and available on `PATH`. A global `gamedig` CLI installation is **not** required.
 
 ### Gem
 
-Add this line to your application's Gemfile:
+Requires Ruby `>= 3.0.0`. Add this line to your application's `Gemfile`:
 
 ```ruby
 gem 'game_dig'
 ```
 
-And then execute:
+And execute:
 
-    $ bundle install
+```bash
+bundle install
+```
 
-Or install it yourself as:
+Or install it directly:
 
-    $ gem install game_dig
-    
+```bash
+gem install game_dig
+```
 
 <a name="usage"></a>
-## Usage examples
+## Usage Examples
 
-You can use the basic cli wrapper or the nodo instance.
+### Default mode (`nodo`)
 
-### CLI wrapper
-
-This will just run the gamedig cli and return its result.
 ```ruby
-    require 'game_dig'
-    data = GameDig.query(type: 'minecraft', host: 'my-server.example.com')
-    p data
+require 'game_dig'
+
+result = GameDig.query(type: 'minecraft', host: 'my-server.example.com')
+puts "#{result.name}: #{result.num_players}/#{result.max_players} (#{result.ping} ms)"
 ```
 
-### Nodo wrapper
-This will start a node process in the background and communicate with it using the nodo gem.
+### List supported games & protocols
 
-As this prevents starting a new node process for each query, this is much faster for multiple queries.
 ```ruby
-    require 'game_dig/nodo'
-    data = GameDig.query(type: 'minecraft', host: 'my-server.example.com')
-    p data
+GameDig.games.key?('minecraft')    # => true
+GameDig.games['q3a']['name']       # => "Quake 3: Arena"
+GameDig.protocols.include?('valve') # => true
 ```
 
-### Query parameters
-You can pass all parameters supported by node-gamedig, checkout the [rubydoc for more details](https://www.rubydoc.info/gems/game_dig/GameDig).
+### Optional CLI mode (`mode: :cli` or `ENV['GAMEDIG_MODE'] = 'cli'`)
 
-Here an example with all parameters, the camelCase parameters are converted to snake_case in ruby:
+Uses a global `gamedig` executable if installed, otherwise automatically falls back to `node` executing the vendored `gamedig` CLI script:
+
 ```ruby
-    require 'game_dig'
-    data = GameDig.query(
-      # mandatory parameters
-      type: 'minecraft',
-      host: 'my-server.example.com',
-      # optional parameters
-      address: '119.212.123.34', # overrides host and skips DNS lookup
-      port: 25565, # optional, default depends on game type
-      max_retries: 1, # number of retry attempts
-      socket_timeout: 2000, 
-      attempt_timeout: 10000,
-      given_port_only: false,
-      ip_family: 0,
-      debug: false,
-      request_rules: false,
-      request_players: true,
-      request_rules_required: false,
-      request_players_required: false,
-      strip_colors: true,
-      port_cache: true,
-      no_breadth_order: false,
-      check_old_ids: false
-    )
-    # => GameDig::QueryResult
-    
-    # Accessing data
-    puts data.max_players
-    # => 16
-    
-    # Accessing data as hash
-    puts data.to_h["max_players"]
-    # => 16
+result = GameDig.query(type: 'q3a', host: '127.0.0.1', port: 27960, mode: :cli, debug: true)
+puts result.debug
 ```
 
-### Query response
-The default response object is of type `GameDig::QueryResult`.
-It contains the data returned by gamedig and provides accessors for all common keys.
-But the method of `queryPort` is in snake_case `query_port` instead of camelCase. And the methods `numplayers` and `maxplayers` are `num_players` and `max_players` respectively.
+<a name="parameters"></a>
+## Query Parameters
 
-The response can be converted to a ruby hash by `#to_h` with the same structure as the original node-gamedig response.
+All `node-gamedig` options are passed in Ruby `snake_case`:
 
-The objects of `raw` and `bots` are untouched, as they may depend on the game type and are not modified by gamedig itself.
+```ruby
+data = GameDig.query(
+  # required
+  type: 'minecraft',
+  host: 'my-server.example.com',
+  # optional
+  address: '119.212.123.34', # overrides host and skips DNS lookup
+  port: 25565,               # Integer in 1..65535
+  max_retries: 1,
+  socket_timeout: 2000,
+  attempt_timeout: 10000,
+  given_port_only: false,
+  ip_family: 0,              # 0 (IPv4+IPv6), 4 (IPv4), or 6 (IPv6)
+  debug: false,
+  request_rules: false,
+  request_players: true,
+  request_rules_required: false,
+  request_players_required: false,
+  strip_colors: true,
+  port_cache: true,
+  no_breadth_order: false,
+  check_old_ids: false,
+  mode: :nodo                # optional override: :nodo or :cli
+)
+# => GameDig::QueryResult
+```
 
-For example:
+> **Upstream notes (`node-gamedig 5.3.2`):**
+> - `max_retries: 0` is treated as falsy upstream and falls back to `1`.
+> - In `nodo` mode, `debug: true` prints debug logs directly to stdout and leaves `result.debug` as `nil`.
+> - In `nodo` mode, `attempt_timeout` values above `Nodo.timeout` (default `60` seconds) raise `GameDig::Error` from `Nodo::TimeoutError` first.
+
+<a name="response"></a>
+## Query Response (`GameDig::QueryResult`)
+
+Accessors use Ruby `snake_case`: `name`, `map`, `password`, `num_players`, `max_players`, `players`, `bots`, `connect`, `ping`, `query_port`, `version`, `raw`, and `debug` (populated in CLI mode when `debug: true`).
+
+Helpers: `#to_h`, `#to_json(*args)`, `#==` / `#eql?` / `#hash`, and `#to_s`.
+
 ```ruby
 data.to_h
 # =>
 {
-  "name" => "My Minecraft Server",
-  "map" => "world",
-  "password" => false,
-  "num_players" => 5,
-  "max_players" => 20,
-  "players" => [
-    { "name" => "Player1", "raw" => {} },
-    { "name" => "Player2", "raw" => {} },
-  # ...
-  ],
-  "bots" => [
-    { "name" => "Bot1", "raw" => {} },
-    { "name" => "Bot2", "raw" => {} },
-  # ...
-  ],
-  "connect" => "my-server.example.com:25565",
-  "ping" => 45,
-  "query_port" => 25565,
-  "version" => "1.16.4",
-  "raw" => {
-    # ...
-  }
-}    
+  'name' => 'My Minecraft Server',
+  'map' => 'world',
+  'password' => false,
+  'num_players' => 5,
+  'max_players' => 20,
+  'players' => [{ 'name' => 'Player1', 'raw' => {} }],
+  'bots' => [],
+  'connect' => 'my-server.example.com:25565',
+  'ping' => 45,
+  'query_port' => 25565,
+  'version' => '1.16.4',
+  'raw' => {}
+}
+```
+
+<a name="errors"></a>
+## Error Handling
+
+All gem errors inherit from `GameDig::Error < StandardError`:
+
+* `GameDig::Error` — query failure, invalid CLI JSON, or Node.js / Nodo error.
+* `GameDig::CliNotFound` — neither global `gamedig` nor `node` with vendored `gamedig` is available in CLI mode.
+* `GameDig::InvalidModeError` — unsupported `mode:` or `ENV['GAMEDIG_MODE']`.
+
+Invalid parameter types/ranges raise `ArgumentError`.
+
+<a name="rbs"></a>
+## RBS Types
+
+Optional RBS signatures are bundled in `sig/game_dig.rbs`. Validate them locally with:
+
+```bash
+bundle exec rake rbs
 ```
 
 <a name="documentation"></a>
 ## Documentation
-Check out the doc at RubyDoc:<br>
-https://www.rubydoc.info/gems/game_dig
 
-
-As this library is only a wrapper, checkout the original node-gamedig documentation:<br>
-https://github.com/gamedig/node-gamedig
-
+- RubyDoc: https://www.rubydoc.info/gems/game_dig
+- Upstream node-gamedig: https://github.com/gamedig/node-gamedig
 
 <a name="contributing"></a>
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/magynhard/ruby-game_dig. 
+Bug reports and pull requests are welcome on GitHub at https://github.com/magynhard/ruby-game_dig.
 
-This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [Contributor Covenant](http://contributor-covenant.org) code of conduct.
+This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [Contributor Covenant](https://contributor-covenant.org) code of conduct.
